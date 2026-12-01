@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-OUT_ROOT="results/3d_preprint"
+BIGDATA_ROOT="${BIGDATA_ROOT:-/mnt/bigdata/cc3d}"
+export BOLTZ_CACHE="${BIGDATA_ROOT}/boltz_cache"
+export HF_HOME="${BIGDATA_ROOT}/hf_cache"
+export TORCH_HOME="${BIGDATA_ROOT}/torch_cache"
+export TRITON_CACHE_DIR="${BIGDATA_ROOT}/triton_cache"
+export TMPDIR="${BIGDATA_ROOT}/tmp"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+# Если PyRosetta стоит в другом conda-env, передай ROSETTA_PY=/путь/к/python
+ROSETTA_PY="${ROSETTA_PY:-python}"
+
+OUT_ROOT="${BIGDATA_ROOT}/preprint"
 IN_DIR="${OUT_ROOT}/inputs"
 BOLTZ_DIR="${OUT_ROOT}/boltz_out"
 ROS_DIR="${OUT_ROOT}/rosetta"
 CARD_DIR="${OUT_ROOT}/scorecards"
-mkdir -p "${OUT_ROOT}" "${IN_DIR}" "${BOLTZ_DIR}" "${ROS_DIR}" "${CARD_DIR}"
+
+mkdir -p \
+  "${BOLTZ_CACHE}" "${HF_HOME}" "${TORCH_HOME}" "${TRITON_CACHE_DIR}" "${TMPDIR}" \
+  "${OUT_ROOT}" "${IN_DIR}" "${BOLTZ_DIR}" "${ROS_DIR}" "${CARD_DIR}"
 
 FULL_JSONS=()
 for name in \
@@ -39,8 +53,8 @@ do
   fi
 done
 
-echo "=== [1/5] Exporting 3D YAML jobs ==="
-python3 scripts/export_3d_jobs_graph.py \
+echo "=== [1/5] Exporting 3D YAML jobs to ${IN_DIR} ==="
+python scripts/export_3d_jobs_graph.py \
   --full-json "${FULL_JSONS[@]}" \
   --report-json "${REPORT_JSONS[@]}" \
   --top-n 1 \
@@ -54,26 +68,30 @@ python3 scripts/export_3d_jobs_graph.py \
 N_YAML=$(ls -1 "${IN_DIR}/boltz_yaml"/*.yaml | wc -l)
 echo "Total unique Boltz-2 YAML jobs: ${N_YAML}"
 
-echo "=== [2/5] Running Boltz-2 on GPU (RTX 4060 Ti 8GB safe settings) ==="
+echo "=== [2/5] Running Boltz-2 on GPU ==="
 boltz predict "${IN_DIR}/boltz_yaml" \
   --out_dir "${BOLTZ_DIR}" \
+  --cache "${BOLTZ_CACHE}" \
+  --model boltz2 \
   --accelerator gpu \
   --devices 1 \
   --recycling_steps 3 \
   --sampling_steps 200 \
-  --diffusion_samples 3 \
+  --diffusion_samples 2 \
   --max_parallel_samples 1 \
+  --preprocessing-threads 4 \
+  --num_workers 2 \
   --use_potentials \
   --write_full_pae
 
 echo "=== [3/5] Analyzing Boltz-2 CIFs + PAE ==="
-python3 scripts/analyze_boltz.py \
+python scripts/analyze_boltz.py \
   --boltz-dir "${BOLTZ_DIR}" \
   --manifest "${IN_DIR}/manifest.csv" \
   --out "${OUT_ROOT}/boltz_3d_summary.csv"
 
 echo "=== [4/5] Running PyRosetta FastRelax + InterfaceAnalyzer (12 workers) ==="
-python3 scripts/score_rosetta.py \
+"${ROSETTA_PY}" scripts/score_rosetta.py \
   --boltz-summary "${OUT_ROOT}/boltz_3d_summary.csv" \
   --manifest "${IN_DIR}/manifest.csv" \
   --out-dir "${ROS_DIR}" \
@@ -82,7 +100,7 @@ python3 scripts/score_rosetta.py \
   --skip-existing
 
 echo "=== [5/5] Building per-circuit & MASTER scorecards ==="
-python3 scripts/scorecard_3d_graph.py \
+python scripts/scorecard_3d_graph.py \
   --full-json "${FULL_JSONS[@]}" \
   --report-json "${REPORT_JSONS[@]}" \
   --manifest "${IN_DIR}/manifest.csv" \
@@ -91,4 +109,4 @@ python3 scripts/scorecard_3d_graph.py \
   --out-dir "${CARD_DIR}" \
   --master-out "${CARD_DIR}/MASTER_3d_scorecard.csv"
 
-echo "DONE! Check ${CARD_DIR}/MASTER_3d_scorecard.csv"
+echo "DONE! Master scorecard: ${CARD_DIR}/MASTER_3d_scorecard.csv"
