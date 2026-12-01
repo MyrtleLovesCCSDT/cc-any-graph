@@ -21,6 +21,14 @@ mkdir -p \
 
 _find_env_python() {
   local env_name="$1"
+  if [[ -n "${CONDA_PREFIX:-}" ]]; then
+    local sibling
+    sibling="$(dirname "${CONDA_PREFIX}")/${env_name}/bin/python"
+    if [[ -x "${sibling}" ]]; then
+      echo "${sibling}"
+      return 0
+    fi
+  fi
   local cbin="${CONDA_EXE:-conda}"
   "${cbin}" run -n "${env_name}" which python 2>/dev/null | tail -n 1 | tr -d '\r' || true
 }
@@ -33,26 +41,27 @@ if [[ -z "${ROSETTA_PY:-}" ]]; then
   fi
 fi
 
+if [[ -z "${ROSETTA_PY}" ]]; then
+  echo "ERROR: Could not locate python for rosetta_env." >&2
+  echo "Pass explicitly: ROSETTA_PY=/path/to/rosetta_env/bin/python ./run_3d_preprint.sh" >&2
+  exit 1
+fi
+
+HAS_GRAPH_PY=0
 if [[ -z "${GRAPH_PY:-}" ]]; then
   if python -c "import pyccscore, eqtk, pandas, matplotlib" >/dev/null 2>&1; then
     GRAPH_PY="python"
-  else
-    GRAPH_PY="$(_find_env_python rosetta_env)"
+    HAS_GRAPH_PY=1
   fi
-fi
-
-if [[ -z "${ROSETTA_PY}" || -z "${GRAPH_PY}" ]]; then
-  echo "ERROR: Could not locate python for rosetta_env or graph/eqtk deps." >&2
-  echo "Pass explicitly: GRAPH_PY=/path/to/python ROSETTA_PY=/path/to/python ./run_3d_preprint.sh" >&2
-  exit 1
+else
+  HAS_GRAPH_PY=1
 fi
 
 echo "=== Pre-flight env check ==="
 echo "  boltz     : $(which boltz)"
-echo "  GRAPH_PY  : ${GRAPH_PY}"
 echo "  ROSETTA_PY: ${ROSETTA_PY}"
+echo "  GRAPH_PY  : ${GRAPH_PY:-none (using pre-exported inputs)}"
 python -c "import numpy, pandas; print('  [OK] boltz_env (numpy, pandas)')"
-"${GRAPH_PY}" -c "import pyccscore, eqtk, pandas, numpy, matplotlib; print('  [OK] graph/eqtk deps')"
 "${ROSETTA_PY}" -c "import pyrosetta, gemmi, scipy, pandas, numpy; print('  [OK] rosetta_env deps')"
 
 FULL_JSONS=()
@@ -61,11 +70,7 @@ for name in \
   nimply_4node_sink imply_5node xor_4node xnor_5node or3_5node
 do
   p="results/graph_designs/${name}/${name}_full.json"
-  if [[ -f "${p}" ]]; then
-    FULL_JSONS+=("${p}")
-  else
-    echo "[WARN] Missing ${p}"
-  fi
+  [[ -f "${p}" ]] && FULL_JSONS+=("${p}") || echo "[WARN] Missing ${p}"
 done
 
 REPORT_JSONS=()
@@ -79,27 +84,30 @@ for p in \
   results/des_bounds_designs/full_circle_cfit_s15_seed/full_circle_report.json \
   results/banana_designs/monomer_3_4mer_s12/monomer_3_report.json
 do
-  if [[ -f "${p}" ]]; then
-    REPORT_JSONS+=("${p}")
-  else
-    echo "[WARN] Missing ${p}"
-  fi
+  [[ -f "${p}" ]] && REPORT_JSONS+=("${p}") || echo "[WARN] Missing ${p}"
 done
 
-echo "=== [1/5] Exporting 3D YAML jobs to ${IN_DIR} ==="
-"${GRAPH_PY}" scripts/export_3d_jobs_graph.py \
-  --full-json "${FULL_JSONS[@]}" \
-  --report-json "${REPORT_JSONS[@]}" \
-  --top-n 1 \
-  --top-n-map and_5node:2 nand_6node:2 xor_4node:2 xnor_5node:2 \
-  --max-offtargets -1 \
-  --trimer-mode hubs \
-  --report-trimer-mode hubs_only \
-  --max-trimers -1 \
-  --out-dir "${IN_DIR}"
-
-N_YAML=$(ls -1 "${IN_DIR}/boltz_yaml"/*.yaml | wc -l)
-echo "Total unique Boltz-2 YAML jobs: ${N_YAML}"
+if [[ -f "${IN_DIR}/manifest.csv" ]] && compgen -G "${IN_DIR}/boltz_yaml/*.yaml" >/dev/null; then
+  N_YAML=$(ls -1 "${IN_DIR}/boltz_yaml"/*.yaml | wc -l)
+  echo "=== [1/5] Using pre-exported inputs in ${IN_DIR} (${N_YAML} YAML jobs) ==="
+elif [[ "${HAS_GRAPH_PY}" -eq 1 ]]; then
+  echo "=== [1/5] Exporting 3D YAML jobs to ${IN_DIR} ==="
+  "${GRAPH_PY}" scripts/export_3d_jobs_graph.py \
+    --full-json "${FULL_JSONS[@]}" \
+    --report-json "${REPORT_JSONS[@]}" \
+    --top-n 1 \
+    --top-n-map and_5node:2 nand_6node:2 xor_4node:2 xnor_5node:2 \
+    --max-offtargets -1 \
+    --trimer-mode hubs \
+    --report-trimer-mode hubs_only \
+    --max-trimers -1 \
+    --out-dir "${IN_DIR}"
+  N_YAML=$(ls -1 "${IN_DIR}/boltz_yaml"/*.yaml | wc -l)
+  echo "Total unique Boltz-2 YAML jobs: ${N_YAML}"
+else
+  echo "ERROR: ${IN_DIR}/boltz_yaml is empty and pyccscore/eqtk are not installed here." >&2
+  exit 1
+fi
 
 echo "=== [2/5] Running Boltz-2 on GPU ==="
 boltz predict "${IN_DIR}/boltz_yaml" \
@@ -132,14 +140,20 @@ echo "=== [4/5] Running PyRosetta FastRelax + InterfaceAnalyzer (12 workers) ===
   --workers 12 \
   --skip-existing
 
-echo "=== [5/5] Building per-circuit & MASTER scorecards ==="
-"${GRAPH_PY}" scripts/scorecard_3d_graph.py \
-  --full-json "${FULL_JSONS[@]}" \
-  --report-json "${REPORT_JSONS[@]}" \
-  --manifest "${IN_DIR}/manifest.csv" \
-  --boltz-summary "${OUT_ROOT}/boltz_3d_summary.csv" \
-  --rosetta-summary "${OUT_ROOT}/rosetta_3d_summary.csv" \
-  --out-dir "${CARD_DIR}" \
-  --master-out "${CARD_DIR}/MASTER_3d_scorecard.csv"
-
-echo "DONE! Master scorecard: ${CARD_DIR}/MASTER_3d_scorecard.csv"
+if [[ "${HAS_GRAPH_PY}" -eq 1 ]]; then
+  echo "=== [5/5] Building per-circuit & MASTER scorecards ==="
+  "${GRAPH_PY}" scripts/scorecard_3d_graph.py \
+    --full-json "${FULL_JSONS[@]}" \
+    --report-json "${REPORT_JSONS[@]}" \
+    --manifest "${IN_DIR}/manifest.csv" \
+    --boltz-summary "${OUT_ROOT}/boltz_3d_summary.csv" \
+    --rosetta-summary "${OUT_ROOT}/rosetta_3d_summary.csv" \
+    --out-dir "${CARD_DIR}" \
+    --master-out "${CARD_DIR}/MASTER_3d_scorecard.csv"
+  echo "DONE! Master scorecard: ${CARD_DIR}/MASTER_3d_scorecard.csv"
+else
+  echo "=== [5/5] Skipped on GPU box (no pyccscore/eqtk) ==="
+  echo "DONE! Copy these back to Mac to build MASTER_3d_scorecard.csv:"
+  echo "  ${OUT_ROOT}/boltz_3d_summary.csv"
+  echo "  ${OUT_ROOT}/rosetta_3d_summary.csv"
+fi
