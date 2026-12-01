@@ -26,6 +26,12 @@ def _dist(p: np.ndarray, q: np.ndarray) -> float:
     return float(np.linalg.norm(p - q))
 
 
+def _heavy_contacts(h1: np.ndarray, h2: np.ndarray, cutoff: float = 4.5) -> int:
+    if len(h1) == 0 or len(h2) == 0:
+        return 0
+    return int(np.sum(np.linalg.norm(h1[:, None, :] - h2[None, :, :], axis=-1) < cutoff))
+
+
 def analyze_cif(cif_path: Path) -> dict:
     atoms = parse_cif_atoms(cif_path)
     ca_by_chain = {}
@@ -72,6 +78,7 @@ def analyze_cif(cif_path: Path) -> dict:
     helix_frac = float(np.mean(hel_scores)) if hel_scores else np.nan
 
     cos_ab, nn_dist, nc_dist = np.nan, np.nan, np.nan
+    axial_shift_res, best_3d_shift = np.nan, np.nan
     if len(ch_ids) >= 2:
         cA = [x[1] for x in ca_by_chain[ch_ids[0]]]
         cB = [x[1] for x in ca_by_chain[ch_ids[1]]]
@@ -79,6 +86,24 @@ def analyze_cif(cif_path: Path) -> dict:
         cos_ab = float(np.dot(vA, vB) / (np.linalg.norm(vA) * np.linalg.norm(vB) + 1e-9))
         nn_dist = _dist(cA[0], cB[0])
         nc_dist = _dist(cA[0], cB[-1])
+
+        if cos_ab > 0.3 and len(cA) >= 14 and len(cB) >= 14:
+            arrA = np.asarray(cA, dtype=float)
+            arrB = np.asarray(cB, dtype=float)
+            u_ax = (vA / (np.linalg.norm(vA) + 1e-9)) + (vB / (np.linalg.norm(vB) + 1e-9))
+            u_ax /= (np.linalg.norm(u_ax) + 1e-9)
+            n_ov0 = min(len(arrA), len(arrB))
+            axial_shift_res = float(np.mean((arrA[:n_ov0] - arrB[:n_ov0]) @ u_ax) / 1.5)
+            best_s, best_err = 0, float("inf")
+            for s in range(-7, 8):
+                i0 = max(0, -s)
+                i1 = min(len(arrA), len(arrB) - s)
+                if i1 - i0 < 14:
+                    continue
+                err = float(np.mean(np.abs((arrA[i0:i1] - arrB[i0 + s : i1 + s]) @ u_ax)))
+                if err < best_err:
+                    best_err, best_s = err, s
+            best_3d_shift = float(best_s)
 
     min_asn_ca = np.nan
     if len(ch_ids) >= 2 and ch_ids[0] in asn_by_chain and ch_ids[1] in asn_by_chain:
@@ -88,14 +113,19 @@ def analyze_cif(cif_path: Path) -> dict:
 
     ab_contacts = 0
     third_chain_contacts = np.nan
+    min_pair_contacts = np.nan
+    weakest_chain_contacts = np.nan
     if len(ch_ids) >= 2:
-        hA = np.array(heavy_by_chain[ch_ids[0]])
-        hB = np.array(heavy_by_chain[ch_ids[1]])
-        ab_contacts = int(np.sum(np.linalg.norm(hA[:, None, :] - hB[None, :, :], axis=-1) < 4.5))
+        hA = np.asarray(heavy_by_chain.get(ch_ids[0], []), dtype=float)
+        hB = np.asarray(heavy_by_chain.get(ch_ids[1], []), dtype=float)
+        ab_contacts = _heavy_contacts(hA, hB)
     if len(ch_ids) >= 3:
-        hAB = np.vstack([heavy_by_chain[ch_ids[0]], heavy_by_chain[ch_ids[1]]])
-        hC = np.array(heavy_by_chain[ch_ids[2]])
-        third_chain_contacts = int(np.sum(np.linalg.norm(hAB[:, None, :] - hC[None, :, :], axis=-1) < 4.5))
+        hC = np.asarray(heavy_by_chain.get(ch_ids[2], []), dtype=float)
+        ac_contacts = _heavy_contacts(hA, hC)
+        bc_contacts = _heavy_contacts(hB, hC)
+        third_chain_contacts = ac_contacts + bc_contacts
+        min_pair_contacts = int(min(ab_contacts, ac_contacts, bc_contacts))
+        weakest_chain_contacts = int(min(ab_contacts + ac_contacts, ab_contacts + bc_contacts, ac_contacts + bc_contacts))
 
     salt_bridges, same_charge_close = 0, 0
     for i in range(len(ch_ids)):
@@ -121,11 +151,15 @@ def analyze_cif(cif_path: Path) -> dict:
         "chain_lens": [len(ca_by_chain[c]) for c in ch_ids],
         "helix_frac": helix_frac,
         "cos_AB": cos_ab,
+        "axial_shift_res": axial_shift_res,
+        "best_3d_shift": best_3d_shift,
         "dist_NN": nn_dist,
         "dist_NC": nc_dist,
         "min_Asn_CA": min_asn_ca,
         "AB_contacts_45A": ab_contacts,
         "C_to_AB_contacts": third_chain_contacts,
+        "min_pair_contacts_45A": min_pair_contacts,
+        "weakest_chain_contacts": weakest_chain_contacts,
         "salt_bridges": salt_bridges,
         "same_chg_close": same_charge_close,
     }
