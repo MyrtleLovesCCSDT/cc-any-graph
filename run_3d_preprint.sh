@@ -9,9 +9,6 @@ export TRITON_CACHE_DIR="${BIGDATA_ROOT}/triton_cache"
 export TMPDIR="${BIGDATA_ROOT}/tmp"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-# Если PyRosetta стоит в другом conda-env, передай ROSETTA_PY=/путь/к/python
-ROSETTA_PY="${ROSETTA_PY:-python}"
-
 OUT_ROOT="${BIGDATA_ROOT}/preprint"
 IN_DIR="${OUT_ROOT}/inputs"
 BOLTZ_DIR="${OUT_ROOT}/boltz_out"
@@ -21,6 +18,42 @@ CARD_DIR="${OUT_ROOT}/scorecards"
 mkdir -p \
   "${BOLTZ_CACHE}" "${HF_HOME}" "${TORCH_HOME}" "${TRITON_CACHE_DIR}" "${TMPDIR}" \
   "${OUT_ROOT}" "${IN_DIR}" "${BOLTZ_DIR}" "${ROS_DIR}" "${CARD_DIR}"
+
+_find_env_python() {
+  local env_name="$1"
+  local cbin="${CONDA_EXE:-conda}"
+  "${cbin}" run -n "${env_name}" which python 2>/dev/null | tail -n 1 | tr -d '\r' || true
+}
+
+if [[ -z "${ROSETTA_PY:-}" ]]; then
+  if python -c "import pyrosetta, gemmi, scipy, pandas" >/dev/null 2>&1; then
+    ROSETTA_PY="python"
+  else
+    ROSETTA_PY="$(_find_env_python rosetta_env)"
+  fi
+fi
+
+if [[ -z "${GRAPH_PY:-}" ]]; then
+  if python -c "import pyccscore, eqtk, pandas, matplotlib" >/dev/null 2>&1; then
+    GRAPH_PY="python"
+  else
+    GRAPH_PY="$(_find_env_python rosetta_env)"
+  fi
+fi
+
+if [[ -z "${ROSETTA_PY}" || -z "${GRAPH_PY}" ]]; then
+  echo "ERROR: Could not locate python for rosetta_env or graph/eqtk deps." >&2
+  echo "Pass explicitly: GRAPH_PY=/path/to/python ROSETTA_PY=/path/to/python ./run_3d_preprint.sh" >&2
+  exit 1
+fi
+
+echo "=== Pre-flight env check ==="
+echo "  boltz     : $(which boltz)"
+echo "  GRAPH_PY  : ${GRAPH_PY}"
+echo "  ROSETTA_PY: ${ROSETTA_PY}"
+python -c "import numpy, pandas; print('  [OK] boltz_env (numpy, pandas)')"
+"${GRAPH_PY}" -c "import pyccscore, eqtk, pandas, numpy, matplotlib; print('  [OK] graph/eqtk deps')"
+"${ROSETTA_PY}" -c "import pyrosetta, gemmi, scipy, pandas, numpy; print('  [OK] rosetta_env deps')"
 
 FULL_JSONS=()
 for name in \
@@ -54,7 +87,7 @@ do
 done
 
 echo "=== [1/5] Exporting 3D YAML jobs to ${IN_DIR} ==="
-python scripts/export_3d_jobs_graph.py \
+"${GRAPH_PY}" scripts/export_3d_jobs_graph.py \
   --full-json "${FULL_JSONS[@]}" \
   --report-json "${REPORT_JSONS[@]}" \
   --top-n 1 \
@@ -100,7 +133,7 @@ echo "=== [4/5] Running PyRosetta FastRelax + InterfaceAnalyzer (12 workers) ===
   --skip-existing
 
 echo "=== [5/5] Building per-circuit & MASTER scorecards ==="
-python scripts/scorecard_3d_graph.py \
+"${GRAPH_PY}" scripts/scorecard_3d_graph.py \
   --full-json "${FULL_JSONS[@]}" \
   --report-json "${REPORT_JSONS[@]}" \
   --manifest "${IN_DIR}/manifest.csv" \
