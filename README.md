@@ -186,6 +186,8 @@ CC-any-graph/
 │   ├── analyze_boltz.py             # Parses Boltz-2 outputs
 │   ├── score_rosetta.py             # PyRosetta FastRelax + InterfaceAnalyzerMover
 │   ├── scorecard_3d_graph.py        # 3D-EQTK consistency & Complete_3D scorecard
+│   ├── make_3d_bench.py             # 37-case (48-job) experimental coiled-coil 3D benchmark
+│   ├── eval_3d_bench.py             # Evaluates Boltz-2 + Rosetta benchmark (ROC AUC & gates)
 │   ├── check_eqconc_and_adam.py     # EQTK vs JAX eq_conc verification & MC ADAM c0 tuning
 │   ├── design_2d_boundary.py        # De novo 2D boundary design (des_bounds integration)
 │   ├── validate_and_fix_2d.py       # 2D boundary v3 replot, register check & MC stress test
@@ -197,6 +199,43 @@ CC-any-graph/
 └── assets/                          # Diagnostic plots
 ```
 
-## Calibration Scope & Planned 3D Checks
-- **1D model domain**: calibrated on 3–4 heptad canonical parallel dimers (`BN4:BN4` Kd = 48 uM, pKd = 4.32 is the sole homodimer anchor).
-- **Pre-synthesis checks**: 5-mers, homodimers with pKd > 4.32 (e.g., prefer `dome_3node D08` over `D01`), mixed E/K antiparallel flips, register shifts (`shift != 0`), and trimer traps (`A:B:Q`, `X:Q:S`, `uuu`) require Boltz-2 + PyRosetta filtering via `scorecard_3d_graph.py` prior to peptide synthesis.
+## 3D Validation Benchmark & Scorecard Calibration
+
+The Boltz-2 + PyRosetta (`FastRelax` + `InterfaceAnalyzerMover`) filtering pipeline in `scripts/scorecard_3d_graph.py` was benchmarked and calibrated against an experimental panel of **37 coiled-coil systems (48 Boltz-2 2-mer/3-mer jobs, `n_samples=2`, `msa: empty`)** via `scripts/make_3d_bench.py` and `scripts/eval_3d_bench.py`:
+
+1. **Orientation & Register Alignment (`Block 1`, 10 jobs):**
+   - Boltz-2 achieves **7/7 (100%)** orientation accuracy on dimers (`cos_AB = -0.844 to -0.946` for 5 antiparallel dimers vs `+0.876 / +0.918` for parallel twins) and **16/16 (`best_3d_shift == 0`)** zero-slip alignment across all parallel 2-mer controls.
+   - On the antiparallel up-down-up heterotrimer `apCCTri_BAN` (`CW`/`ACW`), Boltz-2 flips chains `A` and `B` parallel (`cos_AB = +0.88`, `iptm = 0.98`), though Rosetta interface complementarity flags suboptimal packing (`sc_value = 0.713–0.774`).
+   - In `scorecard_3d_graph.py`, `SLIP3D` accounts for the intentional `+4` N-terminal register offset (`5 - 1 = 4` dashes) of 24-aa `35mer` peptides starting at heptad position `d` (`L...`), preventing false `-4` register-slip flags on in-register `4mer:35mer` reporter pairs (`min_Asn_CA = 5.62–5.66 A`).
+2. **Dimer vs. Trimer Stoichiometry (`Block 2`, 11 peptides × `2x`/`3x`):**
+   - Raw `dG_separated` systematically favors `3x` over `2x` even for true dimers (`GCN4_p1`, `GCN4_pIL`, `CC_pIL_I17N` are 4–17 REU deeper in `3x`), and single-helix `A_BC` extraction yields lower Voronoi `packstat` (`0.37–0.58`) than dimers.
+   - All **5/5** obligate `Ile/Ile` trimers (`GCN4_pII`, `GCN4_pIqI`, `CC_pII_I13N/I20N/I27N`) fail directly at the `2x` dimer check (`iptm_2x = 0.427–0.601`, `sc_2x = 0.685–0.797`) with large `2x -> 3x` jumps (`iptm_3x = 0.903–0.937`, `ΔdG = -17 to -43 REU`).
+   - Because `de novo` 4-heptad heterodimers also fold into `3x` bundles when forced into `3x` in Boltz-2 (`iptm ~ 0.90–0.94`, `pack ~ 0.49–0.57`), `scorecard_3d_graph.py` keeps strict core thresholds (`packstat >= 0.58`, `sc_value >= 0.76`, `delta_unsatHbonds <= 1.5`, with `obligate_homo` disabled via `--homotrimer-dimer-iptm-max -1.0`) as a **high-specificity heterotrimer-trap filter** (`0/3` false positives on Block 2 true dimers) rather than a general `Ile`-homotrimer classifier.
+3. **Binders vs. Unstable / Off-Target Pairs (`Block 3`, 12 unambiguous dimers vs. 14 non-binders):**
+   - **Failure of `packstat` on polar cores (`ROC AUC = 0.351`):** the legacy `--min-target-pack 0.595` cutoff rejected `5/12` true dimers (`apCC_Di = 0.496`, `Acid_a1:Base_a1 = 0.517`, `P3:P4 = 0.556`, `Acid_p1:Base_p1 = 0.566`, `P3:AP4mS = 0.580`) while passing hydrophobic non-binders (`N5:N8 = 0.687`, `N6:N7 = 0.670`).
+   - **Top discriminators (`All 26` | `Length-matched 28–33 aa, n=23`):**
+     - `dG_separated`: **`0.970` | `0.962`**
+     - `same_chg_close` (pre-relax Boltz-2 structure): **`0.887` | `0.924`** (`0` on `9/9` heterodimers; catches `IAAL_E3/K3` homodimers where `FastRelax` masks repulsion with `unsat = 0`)
+     - `dG_per_SASA100`: **`0.810` | `0.902`**
+     - `sc_value`: **`0.804` | `0.848`**
+   - **Calibrated dimer gate** (`iptm >= 0.90`, `packstat >= 0.48`, `sc_value >= 0.80`, `unsat <= 2.0`, `rmsd <= 2.0`, `|shift - exp| <= 2`, `same_chg_close <= 2`, `min_Asn_CA <= 7.5` when core Asn present):
+     - Legacy gate (`pack >= 0.595`): `6/12` binders passed, `4/14` non-binders leaked.
+     - Calibrated gate: **`9/12` binders passed (`8/9` heterodimers; `GCN4_pIL` misses due to surface `Asn21@f` and homodimer `same_chg=4`)** and only **`1/14` non-binders leaked** (**`0/13`** false positives across all 4-heptad off-targets and repulsive homodimers).
+   - **Scope limit (3-heptad folding entropy):** the unfolded 21-aa control `VSAL_E3:K3` passes all 3D geometry checks (`iptm = 0.946`, `packstat = 0.686`, `sc_value = 0.828`, `unsat = 0`), confirming that 1D `Kd`-calibrated energetics remain essential for short 3-heptad stability.
+
+---
+
+## Preprint 3D Scorecard Summary (`MASTER_3d_scorecard.csv`)
+
+Scoring all **23 candidate designs across 19 circuits/tasks** (`Rosetta controls n=16: r=+0.662, rho=+0.534`) yields **10/23 fully 3D-validated candidates (`8/19` unique circuits/tasks with `Passed_3D = True`)**:
+
+- **Passed all 3D filters (`10/23`):**
+  - **Logic gates (`4/15`):** `and_5node` (`D01`, `D02`), `xor_4node` (`D01`, `D02`)
+  - **2D boundaries (`5/7`):** `line_s1`, `circle_cfit_s5_kmin2`, `quadratic_cfit_s10_seed`, `bandpass_2_cfit_s15_seed`, `full_circle_cfit_s15_seed`
+  - **Banana classifier (`1/1`):** `monomer_3_4mer_s12` (`sc=0.84, unsat=2, RMSD=0.68`; previously falsely rejected by `LOW_PACK(C:D=0.544)`; `Max_Target_SameChg=3` occurs solely on an intentionally weak `<6.3` pKd edge, while all strong target edges across all 23 candidates have `same_chg_close <= 2`).
+- **Flagged physical issues (`13/23`):**
+  - `ANTI` flips / traps: `nand_6node D01` (`ANTI M1:Q1=-0.86`, `TRIMER_TRAP(trimer_I1_M1_M1)`, `UNSAT=3`), `nand_6node D02` (`5MER_TRAP homo_M2`), `nimply_4node_sink D01` (`ANTI I1:Q=-0.87`, `5MER_TRAP homo_I2`), `cubic_yd_4mer_cfit_s15_kmin0.5` (`ANTI A:B=-0.87`, `UNSAT=3`).
+  - `UNSAT = 3–4` / borderline `2–3 REU` Rosetta `dG` noise (`HIER_GAP` / `HOMO_SASA` / `HOMO_GAP`): `yes_3node`, `not_4node`, `or_4node`, `nor_5node`, `imply_5node`, `xnor_5node (D01/D02)`, `or3_5node`, `angle_cfit_s15_seed`.
+
+## Calibration Scope
+- **1D model domain**: calibrated on 3–4 heptad canonical parallel dimers (`BN4:BN4` Kd = 48 uM, pKd = 4.32 is the sole homodimer anchor). Homodimers with pKd > 4.32 (e.g., prefer `dome_3node D08` over `D01`), 5-mers, mixed E/K antiparallel flips, register shifts, and trimer traps require 3D screening via `scorecard_3d_graph.py` prior to synthesis.

@@ -106,6 +106,12 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
         def _seq_len(idx: int) -> int:
             return len(str(des_obj["seqs"][names[idx]]).strip().lstrip("-"))
 
+        def _reg_offset(idx: int) -> int:
+            raw_s = str(des_obj["seqs"][names[idx]]).strip()
+            if raw_s.startswith("-"):
+                return max(0, (len(raw_s) - len(raw_s.lstrip("-"))) - 1)
+            return 4 if (len(raw_s) == 24 and raw_s.startswith("L")) else 0
+
         def _pair_sum_len(k: Tuple[int, int]) -> int:
             return _seq_len(k[0]) + _seq_len(k[1])
 
@@ -123,11 +129,16 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             rdat = ros_idx[jid]
             ptype = str(mr.get("pair_type", ""))
             if ptype == "trimer":
-                trimer_rows.append((str(mr["role"]), rdat))
+                u_i = name_to_idx.get(str(mr.get("u", "")), -1)
+                v_i = name_to_idx.get(str(mr.get("v", "")), -1)
+                w_i = name_to_idx.get(str(mr.get("w", "")), -1)
+                trimer_rows.append((str(mr["role"]), u_i, v_i, w_i, rdat))
             elif str(mr["u"]) in name_to_idx and str(mr["v"]) in name_to_idx:
                 u = name_to_idx[str(mr["u"])]
                 v = name_to_idx[str(mr["v"])]
-                pair_data[(min(u, v), max(u, v))] = rdat
+                rdat_c = dict(rdat)
+                rdat_c["_expected_3d_shift"] = float(_reg_offset(u) - _reg_offset(v))
+                pair_data[(min(u, v), max(u, v))] = rdat_c
 
         if not pair_data:
             continue
@@ -142,7 +153,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
         if not complete_3d:
             fail_reasons.append("INCOMPLETE_3D")
 
-        target_unsats, target_packs, target_scs, target_rmsds = [], [], [], []
+        target_unsats, target_packs, target_scs, target_rmsds, target_same_chgs = [], [], [], [], []
         anti_targets = 0
         strong_target_keys = []
         for ed in spec["edges"]:
@@ -165,6 +176,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             sc_v = rdat.get("sc_value")
             sh_v = rdat.get("best_3d_shift")
             rmsd_v = rdat.get("relax_ca_rmsd")
+            schg_v = rdat.get("same_chg_close")
 
             if pd.notna(cos_v) and float(cos_v) < args.min_cos_ab:
                 anti_targets += 1
@@ -173,8 +185,9 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
                 fail_reasons.append(f"LOW_IPTM({ename}={float(iptm_v):.2f})")
             if pd.notna(hel_v) and float(hel_v) < args.min_helix_frac:
                 fail_reasons.append(f"LOW_HELIX({ename}={float(hel_v):.2f})")
-            if (not is_weak_designed) and pd.notna(sh_v) and abs(float(sh_v)) > args.max_3d_shift:
-                fail_reasons.append(f"SLIP3D({ename}={float(sh_v):+.0f})")
+            exp_sh = float(rdat.get("_expected_3d_shift", 0.0))
+            if (not is_weak_designed) and pd.notna(sh_v) and abs(float(sh_v) - exp_sh) > args.max_3d_shift:
+                fail_reasons.append(f"SLIP3D({ename}={float(sh_v):+.0f},exp={exp_sh:+.0f})")
             if (not is_weak_designed) and pd.notna(asn_v) and float(asn_v) > args.max_asn_ca:
                 fail_reasons.append(f"BAD_ASN({ename}={float(asn_v):.1f})")
             if pd.notna(rmsd_v):
@@ -193,6 +206,11 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
                 target_scs.append(float(sc_v))
                 if float(sc_v) < args.min_target_sc:
                     fail_reasons.append(f"LOW_SC({ename}={float(sc_v):.2f})")
+            if pd.notna(schg_v):
+                schg_val = int(round(float(schg_v)))
+                target_same_chgs.append(schg_val)
+                if (not is_weak_designed) and schg_val > args.max_target_same_chg:
+                    fail_reasons.append(f"SAME_CHG({ename}={schg_val})")
 
         target_keys = [(ed["u"], ed["v"]) for ed in spec["edges"] if (ed["u"], ed["v"]) in pair_dg]
         ref_target_keys = strong_target_keys if strong_target_keys else target_keys
@@ -218,6 +236,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
         min_target_pack = min(target_packs) if target_packs else np.nan
         min_target_sc = min(target_scs) if target_scs else np.nan
         max_target_rmsd = max(target_rmsds) if target_rmsds else np.nan
+        max_target_same_chg = max(target_same_chgs) if target_same_chgs else np.nan
 
         hier_gaps = []
         for h in spec["hierarchies"]:
@@ -261,8 +280,23 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             lmax = max(_seq_len(u), _seq_len(v))
             iptm_v = rdat.get("iptm")
             sc_v = rdat.get("sc_value")
+            asn_v = rdat.get("min_Asn_CA")
+            uns_v = rdat.get("delta_unsatHbonds")
+            schg_v = rdat.get("same_chg_close")
             sasa_hot = pd.isna(sdg) or (sdg <= args.max_5mer_sasa_dg)
-            if lmax >= 32 and dg <= args.max_5mer_nontarget_dg and sasa_hot and (pd.isna(iptm_v) or float(iptm_v) >= 0.85) and (pd.isna(sc_v) or float(sc_v) >= 0.80):
+            phys_clean = (
+                (pd.isna(asn_v) or float(asn_v) <= args.max_asn_ca)
+                and (pd.isna(uns_v) or float(uns_v) <= args.max_dimer_unsat)
+                and (pd.isna(schg_v) or int(round(float(schg_v))) <= args.max_target_same_chg)
+            )
+            if (
+                lmax >= 32
+                and dg <= args.max_5mer_nontarget_dg
+                and sasa_hot
+                and phys_clean
+                and (pd.isna(iptm_v) or float(iptm_v) >= 0.85)
+                and (pd.isna(sc_v) or float(sc_v) >= 0.80)
+            ):
                 tag_nt = f"{names[u]}:{names[v]}" if u != v else f"homo_{names[u]}"
                 fail_reasons.append(f"5MER_TRAP({tag_nt}={dg:.1f},{sdg:.2f})")
 
@@ -271,7 +305,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             fail_reasons.append("MISSING_TRIMERS")
         else:
             trimer_traps = []
-            for trole, rdat in trimer_rows:
+            for trole, u_i, v_i, w_i, rdat in trimer_rows:
                 min_p_cont = rdat.get("min_pair_contacts_45A")
                 c_cont = rdat.get("C_to_AB_contacts")
                 m_piptm = rdat.get("min_pair_iptm")
@@ -294,9 +328,26 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
                     and (float(t_pack) >= args.min_clean_trimer_pack)
                     and (float(t_sc) >= args.min_clean_trimer_sc)
                 )
-                if assembled and clean_core:
+
+                # Obligate homotrimer check: AA dimer fails (<0.75) while AAA trimer assembles tightly (>=0.85, PAE<=3.5)
+                obligate_homo = False
+                if u_i >= 0 and u_i == v_i == w_i and (u_i, u_i) in pair_data and (u_i, u_i) not in spec["target_pairs"]:
+                    homo_iptm = pair_data[(u_i, u_i)].get("iptm")
+                    pae_tight = (float(max_ppae) <= args.homotrimer_max_pae) if pd.notna(max_ppae) else True
+                    if (
+                        pd.notna(homo_iptm)
+                        and float(homo_iptm) < args.homotrimer_dimer_iptm_max
+                        and float(m_piptm) >= args.homotrimer_min_iptm
+                        and pae_tight
+                        and contacts_ok
+                        and dg_ok
+                    ):
+                        obligate_homo = True
+
+                if (assembled and clean_core) or obligate_homo:
                     trimer_traps.append(True)
-                    fail_reasons.append(f"TRIMER_TRAP({trole})")
+                    tag = f"{trole}_obligate" if obligate_homo and not (assembled and clean_core) else trole
+                    fail_reasons.append(f"TRIMER_TRAP({tag})")
                 else:
                     trimer_traps.append(False)
             trimer_safe = not any(trimer_traps)
@@ -333,7 +384,8 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             + 15.0 * (gap_sasa_homo if pd.notna(gap_sasa_homo) else 0.0)
             + 1.0 * (min_hier_gap if pd.notna(min_hier_gap) else 0.0)
             - 2.0 * (max_target_unsat if pd.notna(max_target_unsat) else 0.0)
-            + 15.0 * (min_target_pack - 0.60 if pd.notna(min_target_pack) else 0.0)
+            + 20.0 * (min_target_sc - 0.80 if pd.notna(min_target_sc) else 0.0)
+            + 5.0 * (min_target_pack - 0.50 if pd.notna(min_target_pack) else 0.0)
             + 15.0 * mc_clean
         )
 
@@ -359,6 +411,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
             "Min_Target_pack": min_target_pack,
             "Min_Target_sc": min_target_sc,
             "Max_Target_RMSD": max_target_rmsd,
+            "Max_Target_SameChg": max_target_same_chg,
             "Fail_Reasons": "; ".join(fail_reasons) if fail_reasons else "OK",
         }
         if spec["mode"] == "truth_table":
@@ -386,7 +439,7 @@ def _score_one_spec(spec: dict, man: pd.DataFrame, ros_idx: dict, cdf: pd.DataFr
     show_cols = [c for c in [
         "Circuit", "Design_ID", "Passed_3D", "Trimer_Safe", "Anti_Targets",
         "Gap_Target_Off_REU", "Gap_Target_Homo_REU", "Max_Target_unsatHB",
-        "Min_Target_pack", "Min_Target_sc", "Max_Target_RMSD", "Fail_Reasons",
+        "Min_Target_pack", "Min_Target_sc", "Max_Target_SameChg", "Max_Target_RMSD", "Fail_Reasons",
     ] if c in mdf.columns]
     print("\n" + mdf[show_cols].to_string(index=False, float_format=lambda v: f"{v:.2f}"))
 
@@ -439,7 +492,7 @@ def main() -> None:
     parser.add_argument("--boltz-summary", type=Path, default=ROOT / "results" / "boltz_3d_summary.csv")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "results" / "3d_scorecards")
     parser.add_argument("--master-out", type=Path, default=None, help="Optional consolidated CSV across all circuits.")
-    # Target dimer structural gates
+    # Target dimer structural gates (benchmarked on 37 experimental coiled-coil controls)
     parser.add_argument("--min-cos-ab", type=float, default=0.50)
     parser.add_argument("--min-target-iptm", type=float, default=0.90)
     parser.add_argument("--min-helix-frac", type=float, default=0.85)
@@ -447,8 +500,9 @@ def main() -> None:
     parser.add_argument("--max-asn-ca", type=float, default=7.5)
     parser.add_argument("--max-relax-rmsd", type=float, default=2.0)
     parser.add_argument("--max-dimer-unsat", type=float, default=2.0)
-    parser.add_argument("--min-target-pack", type=float, default=0.595)
+    parser.add_argument("--min-target-pack", type=float, default=0.48)
     parser.add_argument("--min-target-sc", type=float, default=0.80)
+    parser.add_argument("--max-target-same-chg", type=int, default=2)
     parser.add_argument("--weak-report-pkd", type=float, default=6.3, help="Weak-edge pKd cutoff for 2D/Banana reports.")
     # Non-target / hierarchy Rosetta REU & SASA-normalized gates
     parser.add_argument("--min-gap-hier", type=float, default=-2.0)
@@ -457,7 +511,7 @@ def main() -> None:
     parser.add_argument("--min-gap-sasa", type=float, default=-0.15)
     parser.add_argument("--max-5mer-nontarget-dg", type=float, default=-64.0)
     parser.add_argument("--max-5mer-sasa-dg", type=float, default=-3.80)
-    # Trimer trap detector
+    # Trimer trap detector (calibrated for 3-chain InterfaceAnalyzerMover + obligate AAA trimers)
     parser.add_argument("--min-trimer-contacts", type=int, default=25)
     parser.add_argument("--min-trimer-pair-contacts", type=int, default=15)
     parser.add_argument("--max-trimer-pair-pae", type=float, default=10.0)
@@ -466,6 +520,9 @@ def main() -> None:
     parser.add_argument("--max-clean-trimer-unsat", type=float, default=1.5)
     parser.add_argument("--min-clean-trimer-pack", type=float, default=0.58)
     parser.add_argument("--min-clean-trimer-sc", type=float, default=0.76)
+    parser.add_argument("--homotrimer-dimer-iptm-max", type=float, default=-1.0)
+    parser.add_argument("--homotrimer-min-iptm", type=float, default=0.85)
+    parser.add_argument("--homotrimer-max-pae", type=float, default=3.5)
     args = parser.parse_args()
 
     if not args.full_json and not args.report_json:
@@ -479,7 +536,8 @@ def main() -> None:
             c for c in (
                 "iptm", "plddt", "helix_frac", "cos_AB", "min_Asn_CA", "min_pair_iptm",
                 "C_to_AB_contacts", "min_pair_contacts_45A", "weakest_chain_contacts",
-                "axial_shift_res", "best_3d_shift", "max_pair_inter_pae", "frac_par_samples",
+                "axial_shift_res", "best_3d_shift", "inter_pae", "max_pair_inter_pae",
+                "frac_par_samples", "salt_bridges", "same_chg_close",
             )
             if c in boltz.columns and c not in ros.columns
         ]
@@ -516,7 +574,7 @@ def main() -> None:
             "Anti_Targets", "1D_MC_or_Acc", "Weakest_Target_dG", "Best_OffTarget_dG",
             "Best_Homo_dG", "Gap_Target_Off_REU", "Gap_Target_Homo_REU",
             "Min_Hier_Gap_REU", "Max_Target_unsatHB", "Min_Target_pack",
-            "Min_Target_sc", "Max_Target_RMSD", "Fail_Reasons",
+            "Min_Target_sc", "Max_Target_SameChg", "Max_Target_RMSD", "Fail_Reasons",
         ]
         keep = [c for c in summary_cols if c in master_df.columns]
         args.master_out.parent.mkdir(parents=True, exist_ok=True)
