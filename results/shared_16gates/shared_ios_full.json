@@ -1,0 +1,467 @@
+{
+  "mode": "shared_ios",
+  "fixed_ios": {
+    "I1": "-KIASLKEQISALESENASLEWKISALES",
+    "I2": "-EVASLQEAISALKSENASLEWEISALQSKVASLKS",
+    "S": "-----LQSQISALKSQNASLEWKISALKS"
+  },
+  "gates": [
+    {
+      "Gate": "CONST_0",
+      "Nodes": "Q1,S",
+      "Targets": "0000",
+      "Nom_Delta": 0.9785228964938443,
+      "Nom_Fold": NaN,
+      "Nom_min_ON": NaN,
+      "Nom_max_OFF": 0.021477103506155705,
+      "Static_MC": 0.935,
+      "Refit_MC": 0.935,
+      "Refit_med_Delta": NaN,
+      "c0_nom_uM": {
+        "Q1": 20.0,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.021477103506155705,
+        0.021477103506155705,
+        0.021477103506155705,
+        0.021477103506155705
+      ],
+      "Aux_seqs": {
+        "Q1": "QIASLESEISALESENASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "AND",
+      "Nodes": "I1,I2,Q3,Q4,S",
+      "Targets": "0001",
+      "Nom_Delta": 0.7895311110770958,
+      "Nom_Fold": 19.192272080668292,
+      "Nom_min_ON": 0.832930369156359,
+      "Nom_max_OFF": 0.0433992580792631,
+      "Static_MC": 0.488,
+      "Refit_MC": 0.8235,
+      "Refit_med_Delta": 0.718822975286703,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 17.743892669677734,
+        "Q3": 12.45008373260498,
+        "Q4": 13.18344497680664,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.016841248637046335,
+        0.0433992580792631,
+        0.027709714401235125,
+        0.832930369156359
+      ],
+      "Aux_seqs": {
+        "Q3": "QVASLKKEISALQSKNASLKWEISALAS",
+        "Q4": "EVASLEEKISALQSKNASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "NIMPLY_I2",
+      "Nodes": "I2,I1,M,Qa,Qb,S",
+      "Targets": "0010",
+      "Nom_Delta": 0.5249690701730917,
+      "Nom_Fold": 6.219781865968842,
+      "Nom_min_ON": 0.6255420603196162,
+      "Nom_max_OFF": 0.10057299014652453,
+      "Static_MC": 0.1495,
+      "Refit_MC": 0.364,
+      "Refit_med_Delta": 0.4278116161800778,
+      "c0_nom_uM": {
+        "I2": 19.244169235229492,
+        "I1": 20.0,
+        "M": 17.472877502441406,
+        "Qa": 15.347472190856934,
+        "Qb": 13.18236255645752,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.10057299014652453,
+        0.048923254266226276,
+        0.6255420603196162,
+        0.08438478085153696
+      ],
+      "Aux_seqs": {
+        "M": "EIASLESKISALKSKNASLKWKISALQS",
+        "Qa": "QVASLQKEISALEKKNASLQWQISALKS",
+        "Qb": "KVASLQSEISALESENASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "ID_I1",
+      "Nodes": "I1,Q4,S",
+      "Targets": "0101",
+      "Nom_Delta": 0.9246223324884966,
+      "Nom_Fold": 42.05788766323278,
+      "Nom_min_ON": 0.9471423008822065,
+      "Nom_max_OFF": 0.022519968393709965,
+      "Static_MC": 0.908,
+      "Refit_MC": 0.98,
+      "Refit_med_Delta": 0.8985378548492967,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "Q4": 13.537501335144043,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.022519968393709965,
+        0.9471423008822065,
+        0.022519968393709965,
+        0.9471423008822065
+      ],
+      "Aux_seqs": {
+        "Q4": "EVASLEEKISALQSKNASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "NIMPLY_I1",
+      "Nodes": "I1,I2,M,Qa,Qb,S",
+      "Targets": "0100",
+      "Nom_Delta": 0.7158531250985029,
+      "Nom_Fold": 13.905639437610677,
+      "Nom_min_ON": 0.7713213666032441,
+      "Nom_max_OFF": 0.055468241504741306,
+      "Static_MC": 0.4525,
+      "Refit_MC": 0.818,
+      "Refit_med_Delta": 0.6738897812842066,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 11.071013450622559,
+        "M": 9.538182258605957,
+        "Qa": 13.01634407043457,
+        "Qb": 5.533690929412842,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.025894526303694373,
+        0.7713213666032441,
+        0.017956554561221933,
+        0.055468241504741306
+      ],
+      "Aux_seqs": {
+        "M": "KVASLKSQISALKSKNASLKWQISALKSEVASLES",
+        "Qa": "AIASLEKKISALQKKNASLKWEISALES",
+        "Qb": "QVASLESEISALESKNASLEWEISALQS"
+      }
+    },
+    {
+      "Gate": "ID_I2",
+      "Nodes": "I2,Q3,S",
+      "Targets": "0011",
+      "Nom_Delta": 0.8470891109076065,
+      "Nom_Fold": 22.963002043561048,
+      "Nom_min_ON": 0.8856580237195939,
+      "Nom_max_OFF": 0.03856891281198737,
+      "Static_MC": 0.76,
+      "Refit_MC": 0.905,
+      "Refit_med_Delta": 0.811508269479777,
+      "c0_nom_uM": {
+        "I2": 20.0,
+        "Q3": 12.695116996765137,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.03856891281198737,
+        0.03856891281198737,
+        0.8856580237195939,
+        0.8856580237195939
+      ],
+      "Aux_seqs": {
+        "Q3": "QVASLKKEISALQSKNASLKWEISALAS"
+      }
+    },
+    {
+      "Gate": "OR",
+      "Nodes": "I1,I2,Q2,S",
+      "Targets": "0111",
+      "Nom_Delta": 0.8435817995643374,
+      "Nom_Fold": 17.57343122645686,
+      "Nom_min_ON": 0.8944814465980605,
+      "Nom_max_OFF": 0.050899647033723024,
+      "Static_MC": 0.641,
+      "Refit_MC": 0.9115,
+      "Refit_med_Delta": 0.7635545190661395,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 13.91242504119873,
+        "Q2": 11.93750286102295,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.050899647033723024,
+        0.8997175126909105,
+        0.8944814465980605,
+        0.9270627783991701
+      ],
+      "Aux_seqs": {
+        "Q2": "EIASLEKEISALAKKNASLKWQISALKS"
+      }
+    },
+    {
+      "Gate": "XOR",
+      "Nodes": "I1,I2,M1,M2,Q1,Q2,S",
+      "Targets": "0110",
+      "Nom_Delta": 0.5466868518696885,
+      "Nom_Fold": 4.817732843950293,
+      "Nom_min_ON": 0.6898835799319956,
+      "Nom_max_OFF": 0.1431967280623071,
+      "Static_MC": 0.005,
+      "Refit_MC": 0.3155,
+      "Refit_med_Delta": 0.3844563819056635,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 19.367101669311523,
+        "M1": 12.063682556152344,
+        "M2": 12.164119720458984,
+        "Q1": 5.758660316467285,
+        "Q2": 4.795161724090576,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.1431967280623071,
+        0.7426692396240727,
+        0.6898835799319956,
+        0.120092395197459
+      ],
+      "Aux_seqs": {
+        "M1": "EIASLESKISALKSQNASLKWKISALQS",
+        "M2": "KVASLKSKISALQSKNASLAWKISALKSEVASLQS",
+        "Q1": "QIASLESEISALESENASLKWEISALES",
+        "Q2": "EIASLEKEISALAKKNASLKWQISALKS"
+      }
+    },
+    {
+      "Gate": "XNOR",
+      "Nodes": "I1,I2,M3,M4,Q3,Q4,S",
+      "Targets": "1001",
+      "Nom_Delta": 0.5222145533384874,
+      "Nom_Fold": 4.702129851225376,
+      "Nom_min_ON": 0.6632724238952532,
+      "Nom_max_OFF": 0.14105787055676575,
+      "Static_MC": 0.0645,
+      "Refit_MC": 0.3,
+      "Refit_med_Delta": 0.4118227681480889,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 20.0,
+        "M3": 8.70208740234375,
+        "M4": 11.435157775878906,
+        "Q3": 4.724748134613037,
+        "Q4": 7.66409158706665,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.6632724238952532,
+        0.14105787055676575,
+        0.09184458886447103,
+        0.8812620110749686
+      ],
+      "Aux_seqs": {
+        "M3": "EIASLESKISALKSQNASLKWKISALKS",
+        "M4": "KVASLKSQISALASQNASLKWKISALKSQVASLES",
+        "Q3": "QVASLKKEISALQSKNASLKWEISALAS",
+        "Q4": "EVASLEEKISALQSKNASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "NOR",
+      "Nodes": "I1,I2,M5,Q1,S",
+      "Targets": "1000",
+      "Nom_Delta": 0.5215674747527522,
+      "Nom_Fold": 17.79067379957876,
+      "Nom_min_ON": 0.5526304017667852,
+      "Nom_max_OFF": 0.03106292701403306,
+      "Static_MC": 0.3625,
+      "Refit_MC": 0.7495,
+      "Refit_med_Delta": 0.5880089729791471,
+      "c0_nom_uM": {
+        "I1": 11.501869201660156,
+        "I2": 20.0,
+        "M5": 11.053498268127441,
+        "Q1": 8.905997276306152,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.5526304017667852,
+        0.028041839930373427,
+        0.03106292701403306,
+        0.029496108263911358
+      ],
+      "Aux_seqs": {
+        "M5": "EIASLESKISALKSKNASLKWKISALKSQIASLKS",
+        "Q1": "KVASLQSEVSALQSKNASLEWEVSALES"
+      }
+    },
+    {
+      "Gate": "NOT_I2",
+      "Nodes": "I2,M2,Q1,S",
+      "Targets": "1100",
+      "Nom_Delta": 0.7191143632403402,
+      "Nom_Fold": 18.392367665137083,
+      "Nom_min_ON": 0.7604609111679005,
+      "Nom_max_OFF": 0.04134654792756029,
+      "Static_MC": 0.632,
+      "Refit_MC": 0.89,
+      "Refit_med_Delta": 0.7556731536599478,
+      "c0_nom_uM": {
+        "I2": 20.0,
+        "M2": 19.474700927734375,
+        "Q1": 11.836640357971191,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.7604609111679005,
+        0.7604609111679005,
+        0.04134654792756029,
+        0.04134654792756029
+      ],
+      "Aux_seqs": {
+        "M2": "KVASLKSKISALQSKNASLAWKISALKSEVASLQS",
+        "Q1": "QIASLESEISALESENASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "IMPLY_I1",
+      "Nodes": "I1,I2,M3,Q3,S",
+      "Targets": "1011",
+      "Nom_Delta": 0.7150741314491167,
+      "Nom_Fold": 14.187197408271604,
+      "Nom_min_ON": 0.7692990064783318,
+      "Nom_max_OFF": 0.05422487502921508,
+      "Static_MC": 0.488,
+      "Refit_MC": 0.82,
+      "Refit_med_Delta": 0.6965024047745285,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 18.26761817932129,
+        "M3": 18.078853607177734,
+        "Q3": 13.077417373657227,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.7692990064783318,
+        0.05422487502921508,
+        0.8959209126396943,
+        0.8665966912694093
+      ],
+      "Aux_seqs": {
+        "M3": "EIASLESKISALKSQNASLKWKISALKS",
+        "Q3": "QVASLKKEISALQSKNASLKWEISALAS"
+      }
+    },
+    {
+      "Gate": "NOT_I1",
+      "Nodes": "I1,M1,Q1,S",
+      "Targets": "1010",
+      "Nom_Delta": 0.556021915069222,
+      "Nom_Fold": 10.345569850218501,
+      "Nom_min_ON": 0.6155176894286873,
+      "Nom_max_OFF": 0.05949577435946531,
+      "Static_MC": 0.374,
+      "Refit_MC": 0.699,
+      "Refit_med_Delta": 0.6322022004227079,
+      "c0_nom_uM": {
+        "I1": 17.776325225830078,
+        "M1": 17.233383178710938,
+        "Q1": 10.265525817871094,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.6155176894286873,
+        0.05949577435946531,
+        0.6155176894286873,
+        0.05949577435946531
+      ],
+      "Aux_seqs": {
+        "M1": "EIASLESKISALKSQNASLKWKISALQS",
+        "Q1": "QIASLESEISALESENASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "IMPLY_I2",
+      "Nodes": "I1,I2,M4,Q4,S",
+      "Targets": "1101",
+      "Nom_Delta": 0.7393227296941945,
+      "Nom_Fold": 17.435025639227934,
+      "Nom_min_ON": 0.7843073099390554,
+      "Nom_max_OFF": 0.04498458024486086,
+      "Static_MC": 0.616,
+      "Refit_MC": 0.8545,
+      "Refit_med_Delta": 0.7670548517923035,
+      "c0_nom_uM": {
+        "I1": 20.0,
+        "I2": 20.0,
+        "M4": 17.921735763549805,
+        "Q4": 14.03368091583252,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.7843073099390554,
+        0.9601992402967363,
+        0.04498458024486086,
+        0.9307354839278894
+      ],
+      "Aux_seqs": {
+        "M4": "KVASLKSQISALASQNASLKWKISALKSQVASLES",
+        "Q4": "EVASLEEKISALQSKNASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "NAND",
+      "Nodes": "I1,I2,M1,M2,Q1,S",
+      "Targets": "1110",
+      "Nom_Delta": 0.5838384690387375,
+      "Nom_Fold": 9.165000695179254,
+      "Nom_min_ON": 0.6553434805916998,
+      "Nom_max_OFF": 0.07150501155296227,
+      "Static_MC": 0.2485,
+      "Refit_MC": 0.583,
+      "Refit_med_Delta": 0.5312743362054537,
+      "c0_nom_uM": {
+        "I1": 18.27224349975586,
+        "I2": 15.210188865661621,
+        "M1": 18.232261657714844,
+        "M2": 14.411684036254883,
+        "Q1": 9.92137622833252,
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.7806379809801807,
+        0.7169449528692986,
+        0.6553434805916998,
+        0.07150501155296227
+      ],
+      "Aux_seqs": {
+        "M1": "EIASLESKISALKSQNASLKWKISALQS",
+        "M2": "KVASLKSKISALQSKNASLAWKISALKSEVASLQS",
+        "Q1": "QIASLESEISALESENASLKWEISALES"
+      }
+    },
+    {
+      "Gate": "CONST_1",
+      "Nodes": "S",
+      "Targets": "1111",
+      "Nom_Delta": 0.9997300556032354,
+      "Nom_Fold": NaN,
+      "Nom_min_ON": 0.9997300556032354,
+      "Nom_max_OFF": NaN,
+      "Static_MC": 1.0,
+      "Refit_MC": 1.0,
+      "Refit_med_Delta": NaN,
+      "c0_nom_uM": {
+        "S": 0.4000000059604645
+      },
+      "vals_nom": [
+        0.9997300556032354,
+        0.9997300556032354,
+        0.9997300556032354,
+        0.9997300556032354
+      ],
+      "Aux_seqs": {}
+    }
+  ]
+}

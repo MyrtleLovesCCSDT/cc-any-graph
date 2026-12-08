@@ -82,6 +82,42 @@ Verified equilibrium equivalence between `EQTK` and the JAX fixed-point solver `
 | `xnor_5node` (`D01`) | `0.621 -> 0.731` | `4.1x -> 5.7x` | `0.134 -> 0.173` | `28.7% -> 42.0%` |
 | `xnor_7node` (`D01`) | `0.537 -> 0.568` | `3.4x -> 3.9x` | `-0.172 -> -0.128` | `1.2% -> 3.0%` |
 
+### Titration-Rescued MC (`eval_refit_mc.py`) & Shared-`(I1, I2, S)` 16-Gate Library (`design_16gates_shared.py`)
+
+To model wet-lab concentration titration after peptide synthesis, `scripts/eval_refit_mc.py` draws `n_mc = 200` paired symmetric `pKd` perturbations (`sigma_pKd = 0.643`), independently re-optimizes `c0` in `[0.1, 20.0] uM` (fixed `S`, 6-start vectorized JAX `ADAM` + exact `EQTK` verification and Nelder-Mead polish), and evaluates pipetting stability (`conc_std = 0.015`, `n_pip = 10` per `pKd` draw) at the **unified strict threshold (`Delta >= 0.425, Fold >= 3.83x`)**:
+
+| Circuit (`D01`) | Static MC (`exact` / `+1.5% pip`) | Refit MC (`exact` / `+1.5% pip`) | Refit `med_Delta` / `med_Fold` |
+| :--- | :---: | :---: | :---: |
+| `xor_4node` | `37.0%` / `36.5%` | `75.0%` / **`70.2%`** | `0.647` / `4.4x` |
+| `xor_7node` | `1.0%` / `1.0%` | `32.0%` / **`29.3%`** | `0.420` / `3.2x` |
+| `xnor_7node` | `0.0%` / `0.0%` | `20.5%` / **`18.6%`** | `0.393` / `2.9x` |
+
+Using `scripts/design_16gates_shared.py` (`--allow-5mer` on `I1, I2, M*`, fixed `S = 0.4 uM`, `--off-max 4.6 --homo-max 4.4`, no `I1:I2` edge), all 16 two-input Boolean functions were designed sharing identical `(I1, I2, S)` sequences (`results/shared_16gates/`):
+- **Strict 12-peptide Fig. S4 library (`strict12`, `n_mc = 150`, `0.425 / 3.825x`)**: `15/16` gates achieve `Nom Delta = 0.419–1.000` (`Refit MC = 18.9%–100.0%`), whereas `XNOR` drops to `Nom Delta = 0.376, Fold = 1.9x` (`Refit MC = 2.3%`) due to electrostatic crowding among `Q1/Q3/Q4` binding shared `S` and cross-talk with `M1/M2` in `NIMPLY`.
+- **Shared `(I1, I2, S)` + gate-specific `{Q, M}` cores (`shared_ios` / Mode B, `n_mc = 200`, `+1.5% pip`)**: screening across top unconstrained `XOR` anchors resolves the `XNOR` bottleneck, yielding **16/16 working gates** (`Nom Delta = 0.522–1.000`, `Fold = 4.7x–42.1x`; mean `Refit MC = 74.7%` at `0.425 / 3.825x` and **`86.3%`** at the operational binary threshold `0.35 / 2.50x`):
+
+| Gate | Targets (`00,10,01,11`) | Nom `Delta` (`Fold`) | Strict `0.425 / 3.83x` (`Static -> Refit`) | Operational `0.35 / 2.50x` (`Static -> Refit`) |
+| :--- | :---: | :---: | :---: | :---: |
+| `CONST_0` | `0000` | `0.979` (`-`) | `93.5% -> 93.5%` | `93.5% -> 93.5%` |
+| `AND` | `0001` | `0.790` (`19.2x`) | `48.8% -> 82.3%` | `64.8% -> 94.5%` |
+| `NIMPLY_I2` (`I2 & ~I1`) | `0010` | `0.525` (`6.2x`) | `14.9% -> 36.4%` | `27.1% -> 60.2%` |
+| `ID_I1` (`I1`) | `0101` | `0.925` (`42.1x`) | `90.8% -> 98.0%` | `95.5% -> 99.0%` |
+| `NIMPLY_I1` (`I1 & ~I2`) | `0100` | `0.716` (`13.9x`) | `45.2% -> 81.8%` | `61.0% -> 92.8%` |
+| `ID_I2` (`I2`) | `0011` | `0.847` (`23.0x`) | `76.0% -> 90.5%` | `84.5% -> 96.7%` |
+| `OR` | `0111` | `0.844` (`17.6x`) | `64.1% -> 91.1%` | `80.2% -> 96.5%` |
+| `XOR` | `0110` | `0.547` (`4.8x`) | `0.5% -> 31.6%` | `10.8% -> 56.4%` |
+| `XNOR` | `1001` | `0.522` (`4.7x`) | `6.5% -> 30.0%` | `15.8% -> 54.7%` |
+| `NOR` | `1000` | `0.522` (`17.8x`) | `36.2% -> 75.0%` | `53.1% -> 90.8%` |
+| `NOT_I2` | `1100` | `0.719` (`18.4x`) | `63.2% -> 89.0%` | `75.2% -> 96.3%` |
+| `IMPLY_I1` (`~I1 \| I2`) | `1011` | `0.715` (`14.2x`) | `48.8% -> 82.0%` | `68.5% -> 89.3%` |
+| `NOT_I1` | `1010` | `0.556` (`10.3x`) | `37.4% -> 69.9%` | `55.9% -> 83.6%` |
+| `IMPLY_I2` (`I1 \| ~I2`) | `1101` | `0.739` (`17.4x`) | `61.6% -> 85.5%` | `77.0% -> 94.7%` |
+| `NAND` | `1110` | `0.584` (`9.2x`) | `24.9% -> 58.3%` | `38.0% -> 81.9%` |
+| `CONST_1` | `1111` | `1.000` (`-`) | `100.0% -> 100.0%` | `100.0% -> 100.0%` |
+| **Mean (all 16 gates)** | - | `0.720` (`-`) | **`50.8% -> 74.7%`** | **`62.6% -> 86.3%`** |
+
+![shared_16gates_modeB](assets/shared_16gates_modeB.png)
+
 ### 2D Decision Boundaries (`design_2d_boundary.py`, `des_boundaries` integration)
 
 *De novo* coiled-coil sequence designs classifying `(X, Y)` concentrations by `Free A > 50 * conc_scale` nM (`121x121` exact `eq_conc` + Newton verification, SA + `L-BFGS-B` contour/concentration fitting, and `n_mc = 200` stress test at `sigma_pKd = 0.643, conc_std = 0.015`):
@@ -155,6 +191,8 @@ python3 scripts/scorecard_3d_graph.py --full-json results/graph_designs/and_5nod
 ### 4. JAX solver cross-check, ADAM `c0` tuning, 2D boundaries, and Banana benchmark
 ```bash
 python3 scripts/check_eqconc_and_adam.py --full-json results/graph_designs/xor_4node/xor_4node_full.json --tune-adam --fix-reporter
+python3 scripts/eval_refit_mc.py --full-json results/graph_designs/xor_7node/xor_7node_full.json --eqtk-polish
+python3 scripts/design_16gates_shared.py --mode shared_ios --allow-5mer --eqtk-polish --workers 4 --n-mc 200 --out-dir results/shared_16gates
 python3 scripts/design_2d_boundary.py --boundary bandpass_2 --use-seed --contour-fit --conc-scale 15 --off-max-pkd 4.1 --restarts 48 --steps 2500 --top-fit 24 --workers 4 --seed 42
 python3 scripts/validate_and_fix_2d.py --mc-and-slippage --reports results/des_bounds_designs/angle_cfit_s15_seed/angle_report.json results/des_bounds_designs/bandpass_2_cfit_s15_seed/bandpass_2_report.json results/des_bounds_designs/full_circle_cfit_s15_seed/full_circle_report.json
 python3 scripts/design_banana.py --topology monomer_3 --conc-scale 8 --allow-5mer --restarts 40 --steps 2500 --top-fit 24 --workers 4
@@ -189,10 +227,13 @@ CC-any-graph/
 │   ├── make_3d_bench.py             # 37-case (48-job) experimental coiled-coil 3D benchmark
 │   ├── eval_3d_bench.py             # Evaluates Boltz-2 + Rosetta benchmark (ROC AUC & gates)
 │   ├── check_eqconc_and_adam.py     # EQTK vs JAX eq_conc verification & MC ADAM c0 tuning
+│   ├── eval_refit_mc.py             # Per-draw c0 re-optimization MC & pipetting stress test
+│   ├── design_16gates_shared.py     # All 16 Boolean gates sharing fixed (I1, I2, S)
 │   ├── design_2d_boundary.py        # De novo 2D boundary design (des_bounds integration)
 │   ├── validate_and_fix_2d.py       # 2D boundary v3 replot, register check & MC stress test
 │   └── design_banana.py             # De novo Banana classifier design & concentration refitting
 ├── results/graph_designs/           # Committed *_full.json and *.csv designs per circuit
+├── results/shared_16gates/          # Shared-(I1, I2, S) 16-gate designs, summaries & 4x4 grid
 ├── results/des_bounds_designs/      # Final 2D boundary designs (line, circle, quadratic, cubic_yd, angle, bandpass_2, full_circle)
 ├── results/banana_designs/          # Final Banana classifier designs (monomer_3, dimer_3_compact)
 ├── designs_top3_summary.csv         # Consolidated top-3 sequences & metrics across all 25 designs
