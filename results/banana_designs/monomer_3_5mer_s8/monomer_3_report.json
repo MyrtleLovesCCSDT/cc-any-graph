@@ -256,6 +256,14 @@
         "cross_entropy_1nM": 0.6642623775220968,
         "training_scale_CE": 0.035232418591162586,
         "median_gap_nM": 0.027794508137324314
+      },
+      "banana_test": {
+        "accuracy": 0.8557142857142858,
+        "correct": 4193,
+        "n": 4900,
+        "cross_entropy_1nM": 0.686372686737779,
+        "training_scale_CE": 6.610934401588998,
+        "median_gap_nM": 0.017567033623080874
       }
     },
     "initial": {
@@ -282,6 +290,14 @@
         "cross_entropy_1nM": 3.8526872289361473,
         "training_scale_CE": 2670.092657727535,
         "median_gap_nM": 5.5463011117966445
+      },
+      "banana_test": {
+        "accuracy": 0.4406122448979592,
+        "correct": 2159,
+        "n": 4900,
+        "cross_entropy_1nM": 2.9611700656965496,
+        "training_scale_CE": 2050.889574809849,
+        "median_gap_nM": 5.329784436954142
       }
     },
     "optimized": {
@@ -308,6 +324,14 @@
         "cross_entropy_1nM": 0.6760646535019136,
         "training_scale_CE": 0.07929888556765065,
         "median_gap_nM": 0.011163658972382251
+      },
+      "banana_test": {
+        "accuracy": 0.8389795918367347,
+        "correct": 4111,
+        "n": 4900,
+        "cross_entropy_1nM": 0.691229133694679,
+        "training_scale_CE": 4.106053628237675,
+        "median_gap_nM": 0.007509116893924528
       }
     }
   },
@@ -318,5 +342,11 @@
     "MC_Pass_80": 0.0,
     "MC_Pass_85": 0.0
   },
-  "mc_banana_test": null
+  "mc_banana_test": {
+    "MC_Acc_med": 0.5593877551020409,
+    "MC_Acc_p10": 0.4406122448979592,
+    "MC_Acc_p90": 0.5593877551020409,
+    "MC_Pass_80": 0.0,
+    "MC_Pass_85": 0.0
+  }
 }
