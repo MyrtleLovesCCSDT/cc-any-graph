@@ -145,7 +145,6 @@ Using `scripts/design_16gates_shared.py` (`--allow-5mer` on `I1, I2, M*`, fixed 
 | `CONST_1` | `1111` | `1.000` (`-`) | `100.0% -> 100.0%` | `100.0% -> 100.0%` | `- / 2.53` | `-` |
 | **Mean (all 16 gates)** | - | `0.720` (`-`) | **`50.8% -> 74.7%`** | **`62.6% -> 86.3%`** | - | - |
 
-![shared_16gates_modeB](assets/shared_16gates_modeB.png)
 
 ---
 
@@ -233,18 +232,6 @@ Evaluates Boolean gate survival without arbitrary `Delta` or `Fold` cutoffs usin
 
 ---
 
-## Diagnostic Examples (`simulate_circuit.py`, `n_mc = 400`, `conc_std = 0.015`)
-
-| `and_5node` (Sim MC Pass: 67.5%) | `xor_4node` (Sim MC Pass: 71.0%) |
-| :---: | :---: |
-| ![and_5node](assets/and_5node.png) | ![xor_4node](assets/xor_4node.png) |
-
-| `dome_3node` D01 (Exact: 15.8%, Dome: 91.6%) | `threshold_decoy_4node` (Exact: 69.2%, Shape: 97.4%) |
-| :---: | :---: |
-| ![dome_3node](assets/dome_3node.png) | ![threshold_decoy_4node](assets/threshold_decoy_4node.png) |
-
----
-
 ## Designed Sequences & Data
 
 All top candidates per circuit (`*_full.json`, `*_designs.csv`) are committed under `results/graph_designs/<name>/`, alongside a consolidated top-3 summary table in [`designs_top3_summary.csv`](designs_top3_summary.csv).
@@ -315,7 +302,6 @@ CC-any-graph/
 ├── results/des_bounds_designs/      # Final 2D boundary designs (line, circle, quadratic, cubic_yd, angle, bandpass_2, full_circle)
 ├── results/banana_designs/          # Final Banana classifier designs (monomer_3, dimer_3_compact)
 ├── designs_top3_summary.csv         # Consolidated top-3 sequences & metrics across all 25 designs
-└── assets/                          # Diagnostic plots
 ```
 
 ## Calibration Scope
