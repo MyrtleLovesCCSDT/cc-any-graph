@@ -149,6 +149,62 @@ Using `scripts/design_16gates_shared.py` (`--allow-5mer` on `I1, I2, M*`, fixed 
 
 ---
 
+### Threshold-Free Geometric-Mean MC (`eval_geom_mean_mc.py`, `eval_refit_geom_mean_mc.py`)
+
+Evaluates Boolean gate survival without arbitrary `Delta` or `Fold` cutoffs using Nikitin's per-realization max-min geometric-mean threshold ($T_{\text{geom}} = \sqrt{y_{\min}\cdot y_{\max}}$ computed independently from each realization's own $M$ normalized outputs, passing iff all True $> T_{\text{geom}}$ and all False $< T_{\text{geom}}$; constant gates `CONST_0`/`CONST_1` retain $y_k \le 0.20$ / $y_k \ge 0.80$).
+
+- **`eval_geom_mean_mc.py`** (`n_mc = 400`, `sigma_pKd = 0.643`, `conc_std = 0.015`, `seed = 42`): static per-realization geometric-mean MC (`results/geom_mean_shared16_mc400.csv`, `results/geom_mean_shared16_audit200x10.csv`, `results/geom_mean_alt_topologies_mc400.csv`, `results/geom_mean_compact11_mc400.csv`).
+- **`eval_refit_geom_mean_mc.py`** (`n_mc = 400`, `n_pip = 1`, `sigma_pKd = 0.643`, `conc_std = 0.015`, `[0.1, 20.0] uM`, fixed reporter `S`, `--eqtk-polish`): paired `Static` vs `Refit-c0` MC where `c0` is re-optimized per $pK_d$ draw via JAX `ADAM` + exact `EQTK` Nelder-Mead polish to maximize log-margin around $T_{\text{geom}}$ (`results/geom_mean_refit_shared16.csv`, `results/geom_mean_refit_alt_topologies.csv`, `results/geom_mean_refit_compact11.csv`).
+
+#### Shared-`(I1, I2, S)` 16 Gates (`T_geom`)
+
+| Gate | Static `eval_geom` (`n=400`) | Paired `Static -> Refit (+pip)` (`n=400`) | `Refit` `med_Delta` | `Refit` `med_Fold` |
+| :--- | :---: | :---: | :---: | :---: |
+| `CONST_0` | `95.0%*` | `94.2%* -> 94.2%*` | `-` | `-` |
+| `AND` | `59.0%` | `57.0% -> 99.8%` | `0.694` | `10.7x` |
+| `NIMPLY_I2` | `37.8%` | `39.2% -> 98.8%` (`99.5%` exact) | `0.387` | `3.2x` |
+| `ID_I1` | `100.0%` | `100.0% -> 100.0%` | `0.902` | `23.2x` |
+| `NIMPLY_I1` | `54.5%` | `51.2% -> 99.8%` | `0.642` | `9.5x` |
+| `ID_I2` | `100.0%` | `100.0% -> 100.0%` | `0.809` | `18.5x` |
+| `OR` | `97.8%` | `98.2% -> 100.0%` | `0.742` | `11.4x` |
+| `XOR` | `44.5%` | `38.0% -> 99.8%` | `0.397` | `2.9x` |
+| `XNOR` | `38.5%` | `39.8% -> 98.5%` (`99.2%` exact) | `0.411` | `2.5x` |
+| `NOR` | `98.0%` | `96.8% -> 100.0%` | `0.571` | `9.0x` |
+| `NOT_I2` | `100.0%` | `100.0% -> 100.0%` | `0.717` | `10.3x` |
+| `IMPLY_I1` | `95.5%` | `94.2% -> 99.8%` | `0.666` | `8.1x` |
+| `NOT_I1` | `99.8%` | `100.0% -> 100.0%` | `0.598` | `6.7x` |
+| `IMPLY_I2` | `97.2%` | `97.2% -> 100.0%` | `0.744` | `10.0x` |
+| `NAND` | `90.0%` | `90.5% -> 99.8%` | `0.520` | `4.8x` |
+| `CONST_1` | `100.0%*` | `100.0%* -> 100.0%*` | `-` | `-` |
+| **Mean (all 16)** | `81.7%` | **`81.0% -> 99.4%`** | - | - |
+| **Mean (non-const 14)** | `79.5%` | **`78.7% -> 99.7%`** (`98.5%–100.0%`) | - | - |
+
+*(In the `200 x 10` audit protocol, static `Geom_MM` averages `80.9%` across all 16 gates and `78.7%` across the 14 nonconstant gates.)*
+
+#### Standalone & Alternative Topologies (`T_geom`, `D01`)
+
+| Circuit | Class | Static `eval_geom` (`n=400`) | Paired `Static -> Refit (+pip)` (`n=400`) | `Refit` `med_Delta` | `Refit` `med_Fold` |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `yes_3node` | Compact 11 (Fig. S1) | `100.0%` | `100.0% -> 100.0%` | `0.968` | `54.2x` |
+| `not_4node` | Compact 11 (Fig. S1) | `100.0%` | `100.0% -> 100.0%` | `0.924` | `21.9x` |
+| `or_4node` | Compact 11 (Fig. S1) | `99.8%` | `100.0% -> 100.0%` | `0.925` | `26.9x` |
+| `nor_5node` | Compact 11 (Fig. S1) | `99.8%` | `99.2% -> 100.0%` | `0.935` | `35.2x` |
+| `and_5node` | Compact 11 (Fig. S1) | `77.2%` | `76.5% -> 99.5%` | `0.807` | `32.8x` |
+| `nand_6node` | Compact 11 (Fig. S1) | `98.0%` | `97.8% -> 100.0%` | `0.690` | `10.2x` |
+| `imply_5node` | Compact 11 (Fig. S1) | `99.8%` | `100.0% -> 100.0%` | `0.903` | `24.6x` |
+| `nimply_4node_sink` | Compact 11 (Fig. S1) | `98.5%` | `96.8% -> 100.0%` | `0.925` | `27.7x` |
+| `xor_4node` | Compact 11 (Fig. S1) | `95.2%` | `95.2% -> 100.0%` | `0.627` | `6.1x` |
+| `xnor_5node` | Compact 11 (Fig. S1) | `89.5%` | `87.2% -> 99.8%` | `0.567` | `4.7x` |
+| `or3_5node` | Compact 11 (Fig. S1) | `100.0%` | `100.0% -> 100.0%` | `0.960` | `74.2x` |
+| `nimply_6node` | Fig. S4 (`I1:I2`-free) | `56.8%` | `57.5% -> 99.5%` | `0.663` | `8.3x` |
+| `xor_7node` | Fig. S4 (`I1:I2`-free) | `47.0%` | `43.5% -> 100.0%` | `0.430` | `3.0x` |
+| `xnor_7node` | Fig. S4 (`I1:I2`-free) | `43.0%` | `41.5% -> 99.8%` | `0.393` | `2.6x` |
+| `ortho2_6node` | Dual orthogonal YES | `100.0%` | `100.0% -> 100.0%` | `0.893` | `20.1x` |
+| **Mean (Compact 11)** | - | `96.2%` | **`95.7% -> 99.9%`** (`99.5%–100.0%`) | - | - |
+| **Mean (All 15)** | - | `87.0%` | **`86.4% -> 99.9%`** (`99.5%–100.0%`) | - | - |
+
+---
+
 ### 2D Decision Boundaries (`design_2d_boundary.py`, `des_boundaries` integration)
 
 *De novo* coiled-coil sequence designs classifying `(X, Y)` concentrations by `Free A > 50 * conc_scale` nM (`121x121` exact `eq_conc` + Newton verification, SA + `L-BFGS-B` contour/concentration fitting, and `n_mc = 200` stress test at `sigma_pKd = 0.643, conc_std = 0.015`):
@@ -216,6 +272,8 @@ python3 scripts/eval_refit_mc.py --full-json results/graph_designs/xor_7node/xor
 ./scripts/run_refit_fig2c.sh 0.425 3.825
 python3 scripts/design_16gates_shared.py --mode shared_ios --allow-5mer --eqtk-polish --workers 4 --n-mc 200 --out-dir results/shared_16gates
 python3 scripts/audit_shared_16gates.py --json results/shared_16gates/shared_ios_full.json
+python3 scripts/eval_geom_mean_mc.py --detailed
+python3 scripts/eval_refit_geom_mean_mc.py --n-mc 400 --n-pip 1 --eqtk-polish
 python3 scripts/design_2d_boundary.py --boundary bandpass_2 --use-seed --contour-fit --conc-scale 15 --off-max-pkd 4.1 --restarts 48 --steps 2500 --top-fit 24 --workers 4 --seed 42
 python3 scripts/validate_and_fix_2d.py --mc-and-slippage --reports results/des_bounds_designs/angle_cfit_s15_seed/angle_report.json results/des_bounds_designs/bandpass_2_cfit_s15_seed/bandpass_2_report.json results/des_bounds_designs/full_circle_cfit_s15_seed/full_circle_report.json
 python3 scripts/design_banana.py --topology monomer_3 --conc-scale 8 --allow-5mer --restarts 40 --steps 2500 --top-fit 24 --workers 4
@@ -247,6 +305,8 @@ CC-any-graph/
 │   ├── run_refit_fig2c.sh           # Batch Refit-c0 MC benchmark across all 14 Fig. 2C/S4 gates
 │   ├── design_16gates_shared.py     # All 16 Boolean gates sharing fixed (I1, I2, S)
 │   ├── audit_shared_16gates.py      # 1D quality, peptide count & unused-input audit for shared_16gates
+│   ├── eval_geom_mean_mc.py         # Per-realization Nikitin geometric-mean MC evaluation
+│   ├── eval_refit_geom_mean_mc.py   # Paired Static vs Refit-c0 MC under geometric-mean threshold
 │   ├── design_2d_boundary.py        # De novo 2D boundary design (des_bounds integration)
 │   ├── validate_and_fix_2d.py       # 2D boundary v3 replot, register check & MC stress test
 │   └── design_banana.py             # De novo Banana classifier design & concentration refitting
