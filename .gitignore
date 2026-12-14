@@ -1,22 +1,22 @@
-results/*
-!results/graph_designs/
-results/graph_designs/*
-!results/graph_designs/*/
-results/graph_designs/*/*
-!results/graph_designs/*/*_full.json
-!results/graph_designs/*/*.csv
-!results/fold_uncensored.csv
-!results/adam_tuning/
-!results/adam_tuning/*.json
+results/**
 
 __pycache__/
 *.py[cod]
 *.bak
 .DS_Store
 
-# 3D / Boltz / Rosetta
-run_3d_preprint.sh
-src/structure_3d.py
+# неиспользуемые в статье / внутренние скрипты и конфиги
+configs/circuits/dome_3node.json
+configs/circuits/threshold_decoy_4node.json
+configs/circuits/barbell_6node.json
+configs/circuits/bipartite_k23.json
+configs/circuits/cascade_5node.json
+configs/circuits/custom_graph_test.json
+configs/circuits/cycle_c4.json
+scripts/plot_graph_mc.py
+scripts/make_extra_configs.py
+scripts/eval_refit_mc.py
+scripts/run_refit_fig2c.sh
 scripts/analyze_boltz.py
 scripts/eval_3d_bench.py
 scripts/export_3d_jobs_graph.py
@@ -24,14 +24,6 @@ scripts/make_3d_bench.py
 scripts/score_rosetta.py
 scripts/scorecard_3d_graph.py
 scripts/report_3d_tables.py
-MASTER_3d_scorecard.csv
-boltz_3d_summary.csv
-rosetta_3d_summary.csv
-eval_3d_bench.txt
-run_3d_bench.txt
-3d_preprint_inputs.tar.gz
-
-# Генерация картинок, экспорт таблиц, внутренние/временные скрипты
 scripts/make_figure1.py
 scripts/make_figure1_fixed.py
 scripts/make_figure3.py
@@ -44,13 +36,22 @@ scripts/report_extra_metrics.py
 scripts/inspect_designs.py
 scripts/apply_track_changes.py
 scripts/audit_task5_complete.py
+src/structure_3d.py
+run_3d_preprint.sh
+assets/
+designs_top3_summary.csv
 apply_review_fixes.sh
 des.txt
 banana.mat
+MASTER_3d_scorecard.csv
+boltz_3d_summary.csv
+rosetta_3d_summary.csv
+eval_3d_bench.txt
+run_3d_bench.txt
 manifest.csv
 old_manifest.csv
 check_4mer.py
 csv_parse.py
 mers.py
 mktableboltzrosetta.py
-assets/
+3d_preprint_inputs.tar.gz
