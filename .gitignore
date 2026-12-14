@@ -5,19 +5,30 @@ results/graph_designs/*
 results/graph_designs/*/*
 !results/graph_designs/*/*_full.json
 !results/graph_designs/*/*.csv
+!results/fold_uncensored.csv
+!results/adam_tuning/
+!results/adam_tuning/*.json
+
 __pycache__/
 *.py[cod]
 *.bak
 .DS_Store
 
-# keep the committed 2D designs and the post-hoc metric artifacts
-!results/des_bounds_designs/
-!results/des_bounds_designs/*/
-!results/des_bounds_designs/*/*
-!results/fold_uncensored.csv
-!results/adam_tuning/
-!results/adam_tuning/*.json
-
-# рабочие файлы, не для репозитория
+# локальные рабочие и временные файлы
 apply_review_fixes.sh
 des.txt
+banana.mat
+MASTER_3d_scorecard.csv
+boltz_3d_summary.csv
+rosetta_3d_summary.csv
+eval_3d_bench.txt
+run_3d_bench.txt
+manifest.csv
+old_manifest.csv
+check_4mer.py
+csv_parse.py
+mers.py
+mktableboltzrosetta.py
+scripts/apply_track_changes.py
+scripts/audit_task5_complete.py
+scripts/report_3d_tables.py
